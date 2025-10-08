@@ -3,6 +3,7 @@ const app = express();
 const port = 3000;
 const path = require('path');
 const multer = require('multer');
+const cors = require('cors');
 
 // Módulo do sistema de arquivos
 const fs = require('fs');
@@ -19,11 +20,13 @@ const fileFilter = (req, file, cb) => {
         cb(null, true);
     } else {
         cb(new Error('Apenas arquivos JPEG e PNG são permitidos'), false);
-    }
+    }   
 }
 
 // Tamanho máximo do arquivo em bytes
 const max_file_size = 5 * 1024 * 1024; // 5MB
+
+app.use(cors());
 
 app.get('/', (req,res) => {
     res.send(('Servidor de upload funcionando'));
@@ -50,14 +53,13 @@ const upload = multer({
     fileFilter: fileFilter,
     limits: {
         fileSize: max_file_size,
-        files: 1
+        files: 10 // Limite de 10 arquivos por upload
     }
 })
 
 // Rota para upload de arquivo 
 app.post('/upload', (req, res) => {
-    // 'meuArquivo' é o nome do campo no formulário
-    upload.single('meuArquivo')(req, res, function (err) {
+    upload.array('meusArquivos', 10)(req, res, function (err) {
         // Erro do multer
         if (err instanceof multer.MulterError) {
             // Limite de tamanho excedido
@@ -65,7 +67,7 @@ app.post('/upload', (req, res) => {
                 message: `Erro do multer: ${err.code}.`,
                 detail: `Verifique se o arquivo não excede o tamanho.`
             });
-        }
+        }   
         // Erro desconhecido
         if (err) {
             return res.status(400).send({ 
@@ -73,12 +75,16 @@ app.post('/upload', (req, res) => {
             });
         }
         // Nenhum arquivo enviado
-        if (!req.file) {
+        if (!req.files || req.files.length === 0) {
             return res.status(400).send({ 
                 message: 'Nenhum arquivo foi enviado.'
             });
         }
+        const nomesArquivos = req.files.map(f => f.filename);
         // Sucesso
-        res.send(`Arquivo ${req.file.filename} enviado com sucesso!`);
+        res.status(200).json({
+            message: "Upload realizado com sucesso!",
+            arquivos: nomesArquivos
+        });
     });
 });
